@@ -119,9 +119,9 @@ struct Rect {
 #[derive(Clone, Debug, Default, Deserialize)]
 struct Node {
     id: u64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "text_or_null")]
     name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "text_or_null")]
     app_id: String,
     pid: Option<u32>,
     #[serde(default)]
@@ -140,6 +140,12 @@ struct Node {
     nodes: Vec<Node>,
     #[serde(default)]
     floating_nodes: Vec<Node>,
+}
+
+/// Sway sends `null` for the `app_id` of every XWayland window and for the
+/// `name` of a window that has not set a title.
+fn text_or_null<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Option::unwrap_or_default)
 }
 
 fn default_visible() -> bool {
@@ -178,7 +184,13 @@ fn collect(node: &Node, windows: &mut Vec<Window>) {
             } else {
                 0
             };
-            let content_y = if node.window_rect.y != 0 {
+            // Current Sway leaves the title bar out of `rect`, and places the
+            // `deco_rect` of a floating window on the workspace. Then no title
+            // bar fits between the two heights and the content starts at zero.
+            let title_bar_outside = node.window_rect.height > 0
+                && node.deco_rect.height > 0
+                && inferred_top_inset < node.deco_rect.height;
+            let content_y = if node.window_rect.y != 0 || title_bar_outside {
                 node.window_rect.y
             } else {
                 node.deco_rect
@@ -380,6 +392,27 @@ mod tests {
         assert!(refused.to_string().contains("No matching node"));
         assert!(command_outcome("focus", b"[]").is_err());
         assert!(command_outcome("focus", b"not json").is_err());
+    }
+
+    #[test]
+    fn a_title_bar_outside_the_window_leaves_the_content_where_it_is() {
+        let tree = serde_json::json!({
+            "id": 1,
+            "floating_nodes": [{
+                "id": 2, "name": null, "app_id": null, "pid": 7, "visible": true,
+                "rect": {"x": 328, "y": 181, "width": 624, "height": 462},
+                "window_rect": {"x": 2, "y": 0, "width": 620, "height": 460},
+                "deco_rect": {"x": 328, "y": 133, "width": 624, "height": 25}
+            }, {
+                "id": 3, "name": "Trial", "app_id": null, "pid": 7, "visible": true,
+                "rect": {"x": 328, "y": 181, "width": 624, "height": 462},
+                "window_rect": {"x": 2, "y": 0, "width": 620, "height": 460},
+                "deco_rect": {"x": 328, "y": 133, "width": 624, "height": 25}
+            }]
+        });
+        let windows = parse_tree(tree.to_string().as_bytes()).unwrap();
+        assert_eq!(windows.len(), 1);
+        assert_eq!((windows[0].content_x, windows[0].content_y), (2, 0));
     }
 
     #[test]
