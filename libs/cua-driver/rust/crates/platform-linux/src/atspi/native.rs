@@ -10182,9 +10182,26 @@ fn window_to_screen_offset(pid: u32, xid: u64, title: Option<&str>) -> Option<(i
     };
     // `?` here is the GTK gate: no _GTK_FRAME_EXTENTS → non-GTK toolkit → keep
     // the legacy Screen path (which those toolkits report correctly).
-    let (fl, ft) = gtk_frame_extents(win_xid)?;
+    // GTK 4 under a window manager that draws the title bar sets no such
+    // property either, and still collapses every Screen answer to (0,0). Its
+    // content then starts at the window's own origin.
+    let (fl, ft) = gtk_frame_extents(win_xid).or_else(|| loads_gtk4(pid).then_some((0, 0)))?;
     let (ox, oy) = x11_window_origin(win_xid)?;
     Some((ox + fl, oy + ft))
+}
+
+/// Whether the process has GTK 4 loaded.
+fn loads_gtk4(pid: u32) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/maps"))
+        .is_ok_and(|maps| maps_name_gtk4(&maps))
+}
+
+fn maps_name_gtk4(maps: &str) -> bool {
+    maps.lines().any(|line| {
+        line.rsplit('/')
+            .next()
+            .is_some_and(|file| file.starts_with("libgtk-4.so"))
+    })
 }
 
 /// Resolve a native Wayland window origin from compositor-owned metadata.
@@ -12797,6 +12814,15 @@ mod coord_tests {
         ] {
             assert!(is_activation_action(name), "{name} should activate");
         }
+    }
+
+    #[test]
+    fn gtk4_is_told_apart_by_the_library_it_loads() {
+        let maps = |library: &str| {
+            format!("7f00-7f01 r-xp 00000000 08:01 42 /usr/lib/libc.so.6\n7f02-7f03 r-xp 00000000 08:01 43 /usr/lib/{library}\n")
+        };
+        assert!(super::maps_name_gtk4(&maps("libgtk-4.so.1.2200.4")));
+        assert!(!super::maps_name_gtk4(&maps("libgtk-3.so.0.2410.32")));
     }
 
     #[test]
