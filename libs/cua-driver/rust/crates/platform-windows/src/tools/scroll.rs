@@ -164,6 +164,11 @@ impl Tool for ScrollTool {
         // level is refused only after this route fails (see the
         // `would_be_silently_dropped` check below), never before it.
         if let Some(idx) = elem_idx {
+            if delivery.is_background()
+                && crate::input::delivery::chromium_window_is_occluded(hwnd)
+            {
+                return crate::input::delivery::background_occluded_chromium_error(hwnd, "scroll");
+            }
             let prev_fg_addr = if delivery.is_background() {
                 Some(unsafe {
                     windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow().0 as isize
