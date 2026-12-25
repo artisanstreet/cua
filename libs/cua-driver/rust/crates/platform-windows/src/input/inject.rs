@@ -173,8 +173,18 @@ pub(crate) unsafe fn force_foreground_assisted(target: HWND) -> (bool, bool) {
     }
     const VK_NONAME: u8 = 0xFC;
     unsafe {
-        keybd_event(VK_NONAME, 0, KEYBD_EVENT_FLAGS(0), 0);
-        keybd_event(VK_NONAME, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(
+            VK_NONAME,
+            0,
+            KEYBD_EVENT_FLAGS(0),
+            crate::input::AGENT_INPUT_MARK,
+        );
+        keybd_event(
+            VK_NONAME,
+            0,
+            KEYEVENTF_KEYUP,
+            crate::input::AGENT_INPUT_MARK,
+        );
     }
     for _ in 0..3 {
         if dispatch.check().is_err() {

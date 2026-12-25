@@ -1508,7 +1508,7 @@ fn sentinel_key_input(up: bool) -> INPUT {
                     KEYBD_EVENT_FLAGS(0)
                 },
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: crate::input::AGENT_INPUT_MARK,
             },
         },
     }
@@ -1607,7 +1607,7 @@ fn unicode_key_input(unit: u16, up: bool) -> INPUT {
                 wScan: unit,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: crate::input::AGENT_INPUT_MARK,
             },
         },
     }
@@ -1643,7 +1643,7 @@ fn scanned_key_input(vk: VIRTUAL_KEY, scan: u32, up: bool) -> INPUT {
                 wScan: scan,
                 dwFlags: flags,
                 time: 0,
-                dwExtraInfo: 0,
+                dwExtraInfo: crate::input::AGENT_INPUT_MARK,
             },
         },
     }

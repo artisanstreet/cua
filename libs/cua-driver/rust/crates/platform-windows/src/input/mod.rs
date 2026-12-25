@@ -17,6 +17,11 @@ pub mod inject;
 pub mod keyboard;
 pub mod mouse;
 
+/// Carried in `dwExtraInfo` by every event this driver injects, so a hook or
+/// raw-input listener can tell the agent from the person at the computer. The
+/// macOS counterpart is the `CUA_AGNT` event source user data.
+pub const AGENT_INPUT_MARK: usize = 0x4355_4141;
+
 pub(crate) use inject::{force_foreground_assisted, force_foreground_attached};
 pub use inject::{
     inject_click_screen, point_in_window_bounds, point_on_virtual_desktop, window_is_iconic,
